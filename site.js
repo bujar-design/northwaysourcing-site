@@ -27,6 +27,7 @@
   var form = document.getElementById("quote-form");
   var ok = document.getElementById("quote-ok");
   var fail = document.getElementById("quote-fail");
+  var failLink = fail.querySelector("a");
   var button = document.getElementById("quote-submit");
   var label = document.getElementById("quote-submit-label");
   var rules = [
@@ -84,11 +85,20 @@
       Country: field("country").value.trim(),
       "What they need sourced": field("message").value.trim()
     };
+    // If delivery fails, the error message links to an email with the request already filled in.
+    var body = "Name: " + data.Name + "\nCompany: " + data.Company + "\nWork email: " + data["Work email"] +
+      "\nCountry: " + data.Country + "\n\nWhat we need sourced:\n" + data["What they need sourced"];
+    failLink.href = "mailto:" + CONTACT_EMAIL + "?subject=" + encodeURIComponent("Sourcing quote request") +
+      "&body=" + encodeURIComponent(body);
     sending = true; button.disabled = true; label.textContent = "Sending\u2026";
+    // Give up after 15 seconds so the visitor is never left waiting.
+    var abort = new AbortController();
+    var timer = setTimeout(function () { abort.abort(); }, 15000);
     fetch(ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify(data)
+      body: JSON.stringify(data),
+      signal: abort.signal
     })
       .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status)); })
       .then(function (json) {
@@ -97,6 +107,6 @@
         else { fail.hidden = false; }
       })
       .catch(function () { fail.hidden = false; })
-      .then(function () { sending = false; button.disabled = false; label.textContent = "Send request"; });
+      .then(function () { clearTimeout(timer); sending = false; button.disabled = false; label.textContent = "Send request"; });
   });
 })();
