@@ -1,8 +1,10 @@
 // Northway Sourcing: menu, scroll-to-form and the contact form.
 (function () {
   var CONTACT_EMAIL = "bujar@northwaysourcing.com";
-  // Requests are delivered to CONTACT_EMAIL by FormSubmit (formsubmit.co).
-  var ENDPOINT = "https://formsubmit.co/ajax/" + CONTACT_EMAIL;
+  // Delivery: with a Web3Forms access key the request is posted to CONTACT_EMAIL.
+  // Without one, the visitor's own email app opens with the request filled in.
+  var WEB3FORMS_KEY = "";
+  var ENDPOINT = "https://api.web3forms.com/submit";
 
   var toggle = document.querySelector(".menu-toggle");
   var nav = document.getElementById("main-nav");
@@ -28,6 +30,8 @@
   var ok = document.getElementById("quote-ok");
   var fail = document.getElementById("quote-fail");
   var failLink = fail.querySelector("a");
+  var mail = document.getElementById("quote-mail");
+  var mailLink = mail.querySelector("a");
   var button = document.getElementById("quote-submit");
   var label = document.getElementById("quote-submit-label");
   var rules = [
@@ -55,7 +59,7 @@
   rules.forEach(function (rule) {
     field(rule.name).addEventListener("input", function () {
       setError(rule.name, "");
-      ok.hidden = true; fail.hidden = true;
+      ok.hidden = true; fail.hidden = true; mail.hidden = true;
     });
   });
 
@@ -63,7 +67,7 @@
   form.addEventListener("submit", function (e) {
     e.preventDefault();
     if (sending) return;
-    ok.hidden = true; fail.hidden = true;
+    ok.hidden = true; fail.hidden = true; mail.hidden = true;
     var first = null;
     rules.forEach(function (rule) {
       var text = check(rule);
@@ -75,10 +79,10 @@
     if (document.getElementById("quote-website").value) { form.reset(); ok.hidden = false; return; }
 
     var data = {
-      _subject: "New sourcing request from the Northway Sourcing website",
-      _template: "table",
-      _captcha: "false",
-      _replyto: field("email").value.trim(),
+      access_key: WEB3FORMS_KEY,
+      subject: "New sourcing request from the Northway Sourcing website",
+      from_name: "Northway Sourcing website",
+      replyto: field("email").value.trim(),
       Name: field("name").value.trim(),
       Company: field("company").value.trim(),
       "Work email": field("email").value.trim(),
@@ -90,6 +94,12 @@
       "\nCountry: " + data.Country + "\n\nWhat we need sourced:\n" + data["What they need sourced"];
     failLink.href = "mailto:" + CONTACT_EMAIL + "?subject=" + encodeURIComponent("Sourcing quote request") +
       "&body=" + encodeURIComponent(body);
+    if (!WEB3FORMS_KEY) {
+      mailLink.href = failLink.href;
+      mail.hidden = false;
+      window.location.href = failLink.href;
+      return;
+    }
     sending = true; button.disabled = true; label.textContent = "Sending\u2026";
     // Give up after 15 seconds so the visitor is never left waiting.
     var abort = new AbortController();
@@ -103,7 +113,7 @@
       .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error("HTTP " + r.status)); })
       .then(function (json) {
         // Success is shown only when the delivery service confirms it.
-        if (json && (json.success === "true" || json.success === true)) { form.reset(); ok.hidden = false; }
+        if (json && json.success === true) { form.reset(); ok.hidden = false; }
         else { fail.hidden = false; }
       })
       .catch(function () { fail.hidden = false; })
